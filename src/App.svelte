@@ -11,6 +11,9 @@
   } from './lib/emojiArt.js'
 
   const SAMPLE_MULTIPLIER = 6
+  const MIN_FONT_SIZE = 10
+  const MAX_FONT_SIZE = 48
+  const DEFAULT_FONT_SIZE = 18
 
   let sourceBitmap = null
   let sourceWidth = 0
@@ -26,6 +29,7 @@
   let copyLabel = 'Copy output'
   let currentJobId = 0
   let copyTimer
+  let resultFontSize = DEFAULT_FONT_SIZE
 
   onDestroy(() => {
     sourceBitmap?.close?.()
@@ -77,6 +81,24 @@
 
   function onDimensionBlur() {
     dominantDimension = clampDominantDimension(dominantDimension)
+  }
+
+  function clampFontSize(value) {
+    if (!Number.isFinite(value)) {
+      return DEFAULT_FONT_SIZE
+    }
+
+    const rounded = Math.round(value)
+    return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, rounded))
+  }
+
+  function onFontSizeInput(event) {
+    const parsed = Number.parseInt(event.currentTarget.value, 10)
+    resultFontSize = clampFontSize(parsed)
+  }
+
+  function onFontSizeBlur() {
+    resultFontSize = clampFontSize(resultFontSize)
   }
 
   function buildWorkingImageData(bitmap, targetWidth, targetHeight) {
@@ -235,14 +257,28 @@
     <section class="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xl">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-xl font-semibold text-slate-900">Result</h2>
-        <button
-          class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
-          type="button"
-          on:click={copyOutput}
-          disabled={!emojiText}
-        >
-          {copyLabel}
-        </button>
+        <div class="flex items-center gap-3">
+          <label class="text-sm font-medium text-slate-700" for="result-font-size">Font size</label>
+          <input
+            id="result-font-size"
+            class="w-20 rounded-xl border border-slate-300 bg-white px-2 py-1 text-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-200"
+            type="number"
+            min={MIN_FONT_SIZE}
+            max={MAX_FONT_SIZE}
+            step="1"
+            bind:value={resultFontSize}
+            on:input={onFontSizeInput}
+            on:blur={onFontSizeBlur}
+          />
+          <button
+            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
+            type="button"
+            on:click={copyOutput}
+            disabled={!emojiText}
+          >
+            {copyLabel}
+          </button>
+        </div>
       </div>
 
       <div class="mt-4">
@@ -251,7 +287,10 @@
             Rendering...
           </p>
         {:else if emojiText}
-          <pre class="max-h-[70vh] overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 font-['Segoe_UI_Emoji','Apple_Color_Emoji','Noto_Color_Emoji',sans-serif] text-lg leading-5 whitespace-pre">{emojiText}</pre>
+          <pre
+            class="max-h-[70vh] overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 font-['Segoe_UI_Emoji','Apple_Color_Emoji','Noto_Color_Emoji',sans-serif] whitespace-pre"
+            style={`font-size: ${resultFontSize}px; line-height: ${Math.max(12, Math.round(resultFontSize * 1.05))}px;`}
+          >{emojiText}</pre>
         {:else}
           <p class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
             Upload an image to generate emoji art.
