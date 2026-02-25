@@ -30,6 +30,7 @@
   let currentJobId = 0
   let copyTimer
   let resultFontSize = DEFAULT_FONT_SIZE
+  let isDragActive = false
 
   onDestroy(() => {
     sourceBitmap?.close?.()
@@ -68,6 +69,64 @@
     } finally {
       isProcessing = false
     }
+  }
+
+  function getImageFileFromDataTransfer(dataTransfer) {
+    if (!dataTransfer) {
+      return null
+    }
+
+    for (const item of dataTransfer.items ?? []) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const imageFile = item.getAsFile()
+        if (imageFile) {
+          return imageFile
+        }
+      }
+    }
+
+    for (const file of dataTransfer.files ?? []) {
+      if (file.type.startsWith('image/')) {
+        return file
+      }
+    }
+
+    return null
+  }
+
+  async function loadImageFromTransfer(dataTransfer, emptyMessage) {
+    const imageFile = getImageFileFromDataTransfer(dataTransfer)
+    if (!imageFile) {
+      errorMessage = emptyMessage
+      return
+    }
+
+    await loadImage(imageFile)
+  }
+
+  function onDragEnter(event) {
+    event.preventDefault()
+    isDragActive = true
+  }
+
+  function onDragOver(event) {
+    event.preventDefault()
+    isDragActive = true
+  }
+
+  function onDragLeave(event) {
+    event.preventDefault()
+    isDragActive = false
+  }
+
+  async function onDrop(event) {
+    event.preventDefault()
+    isDragActive = false
+    await loadImageFromTransfer(event.dataTransfer, 'Drop an image file to upload.')
+  }
+
+  async function onUploadAreaPaste(event) {
+    await loadImageFromTransfer(event.clipboardData, 'Clipboard does not contain an image.')
   }
 
   function onDimensionInput(event) {
@@ -207,7 +266,20 @@
         Palette: 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬜ ⬛
       </p>
 
-      <div class="mt-6 space-y-4">
+      <div
+        class={`mt-6 space-y-4 rounded-2xl border border-dashed p-4 transition ${
+          isDragActive
+            ? 'border-orange-400 bg-orange-50/70'
+            : 'border-slate-300 bg-slate-50/60'
+        }`}
+        role="button"
+        tabindex="0"
+        on:dragenter={onDragEnter}
+        on:dragover={onDragOver}
+        on:dragleave={onDragLeave}
+        on:drop={onDrop}
+        on:paste={onUploadAreaPaste}
+      >
         <label class="block text-sm font-medium text-slate-700" for="image-upload">
           Upload image
         </label>
@@ -218,6 +290,9 @@
           accept="image/*"
           on:change={handleFileChange}
         />
+        <p class="text-xs text-slate-500">
+          Drop an image here, or focus this area and paste from clipboard.
+        </p>
       </div>
 
       <div class="mt-5 space-y-2">
